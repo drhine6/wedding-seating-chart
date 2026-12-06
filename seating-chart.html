@@ -27,6 +27,7 @@
   <span>Every table: seats 6 and 12 are the heads. Hover a name for the full name; zoom in to read.</span>
 </div>
 <div class="plan" id="plan"></div>
+<div class="tip" id="tip" hidden></div>
 <script src="data.js"></script>
 <script src="people.js"></script><!-- guests' names; private, so absent from the public repo -->
 <script type="module">
@@ -118,7 +119,7 @@ const tableSvg = (table, width, height) =>
 
 // A chair with its hover tip and search ring; `inner` is the seat number and name.
 const seatSvg = ({ id, tip, x, y, radius = 8.5, kind = '', inner }) =>
-  `<g class="seat" id="${id}"><title>${esc(tip)}</title>` +
+  `<g class="seat" id="${id}" data-tip="${esc(tip)}">` +
   `<circle class="ring" cx="${x}" cy="${y}" r="${radius + 1}"/>` +
   `<circle class="ch ${kind}" cx="${x}" cy="${y}" r="${radius}"/>${inner}</g>`;
 
@@ -173,6 +174,23 @@ document.getElementById('plan').innerHTML = [
   sweetheartSvg(),
   `</svg>`,
 ].join('');
+
+// ---------- hover tip ----------
+
+// The full name and seat, shown beside the pointer while it is over a chair or its name.
+const plan = document.getElementById('plan');
+const tip = document.getElementById('tip');
+plan.addEventListener('pointermove', event => {
+  const seatEl = event.target.closest('.seat');
+  tip.hidden = !seatEl;
+  if (!seatEl) return;
+  tip.textContent = seatEl.dataset.tip;
+  tip.style.left = `${Math.min(event.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${event.clientY + 16}px`;
+});
+plan.addEventListener('pointerleave', () => {
+  tip.hidden = true;
+});
 
 // ---------- guest search ----------
 

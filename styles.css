@@ -49,6 +49,9 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--green); out
 .res .w { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap }
 .res .none { padding: 8px 10px; font-size: 14px; color: var(--muted) }
 
+/* full name beside the pointer while it is over a seat */
+.tip { position: fixed; z-index: 6; pointer-events: none; padding: 5px 9px; border-radius: 7px; background: var(--ink); color: var(--bg); font-size: 13px; white-space: nowrap }
+
 /* legend */
 .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); padding: 0 max(2vw, 16px) 6px }
 .key span { display: inline-flex; align-items: center; gap: 6px }
@@ -71,7 +74,7 @@ svg text { font-family: Lato, "Segoe UI", system-ui, sans-serif }
 /* seats: chair (.ch), seat number (.sn), guest name (.nm) */
 .ch { fill: var(--seat) }
 .ch.kid { fill: var(--kid) }
-.ch.open { fill: none; stroke: var(--muted); stroke-dasharray: 2.5 2 }
+.ch.open { fill: none; stroke: var(--muted); stroke-dasharray: 2.5 2; pointer-events: all /* hoverable though unfilled */ }
 .sn { font-size: 10px; font-weight: 700; fill: var(--seatnum); pointer-events: none }
 .ch.open + .sn { fill: var(--muted) }
 .nm { font-size: 15.5px; fill: var(--ink) }
