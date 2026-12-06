@@ -129,6 +129,7 @@ const tableSeats = [
   { table: 9, seat: 9, person: 'bd79c914-b938-4bae-9018-a9592d7ad19a' },
   { table: 9, seat: 10, person: '79a3126e-43bf-4749-ae44-6ee91e9e69f6' },
   { table: 9, seat: 11, person: '874c4cd0-04d0-45c5-a5a1-2d8ce05e0aa2' },
+  { table: 9, seat: 12, person: 'cc22b9a3-39f3-493d-9cc9-54bf89e58acc' },
 ];
 
 // [label, x, y, width, height]
