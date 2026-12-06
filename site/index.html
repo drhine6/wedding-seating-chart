@@ -58,9 +58,8 @@ const sweetheart = tables.find(table => table.id === 'sweetheart');
 const guestTables = tables.filter(table => table !== sweetheart);
 
 const kidCount = seated.filter(seat => seat.person.kid).length;
-const openCount = seats.length - seated.length;
 document.getElementById('stats').textContent =
-  `${seated.length} guests · ${guestTables.length} tables + sweetheart · ${kidCount} kids · ${openCount} open seats`;
+  `${seated.length} guests: ${seated.length - kidCount} adults, ${kidCount} kids`;
 
 // ---------- geometry ----------
 

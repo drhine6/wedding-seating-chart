@@ -1,0 +1,12 @@
+{
+  "name": "wedding-seating-chart",
+  "compatibility_date": "2026-12-01",
+
+  // Served only at the custom domain.
+  "routes": [{ "pattern": "seating.mary-david.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // Everything in site/ is served as is, to anyone with the address.
+  "assets": { "directory": "./site" }
+}

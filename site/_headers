@@ -1,0 +1,3 @@
+# Ask search engines not to list the chart or the guests' names.
+/*
+  X-Robots-Tag: noindex

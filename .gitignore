@@ -1,2 +1,5 @@
 # guests' names: private
-people.js
+site/people.js
+
+# wrangler's local state
+.wrangler/
