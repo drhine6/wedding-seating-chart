@@ -57,9 +57,14 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--green); out
 .key span { display: inline-flex; align-items: center; gap: 6px }
 .dot { width: 13px; height: 13px; border-radius: 50%; background: var(--seat); display: inline-block }
 
-/* floor plan: takes whatever height the header and legend leave */
-.plan { flex: 1; min-height: 0; padding: 0 max(1vw, 8px) 12px; overflow-x: auto }
-.plan svg { display: block; width: 100%; height: 100%; min-width: 640px }
+/* zoom buttons, at the end of the legend row */
+.key .zoom { margin-left: auto; gap: 8px }
+.zoom button { width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--green); font: 700 20px/1 Lato, system-ui, sans-serif; cursor: pointer }
+
+/* floor plan: a scrolling window that takes whatever height the header and legend leave.
+   At --zoom 1 the whole chart fits inside it; the zoom buttons scale it up from there. */
+.plan { flex: 1; min-height: 0; container-type: size; overflow: auto; overscroll-behavior: contain; padding: 0 max(1vw, 8px) 12px }
+.plan svg { display: block; width: calc(min(100cqw, 100cqh * 1600 / 1100) * var(--zoom, 1)); aspect-ratio: 1600 / 1100; margin: 0 auto }
 svg text { font-family: Lato, "Segoe UI", system-ui, sans-serif }
 .center { text-anchor: middle }
 .end { text-anchor: end }
@@ -92,9 +97,9 @@ svg text { font-family: Lato, "Segoe UI", system-ui, sans-serif }
 @media print {
   @page { size: landscape; margin: .35in }
   body { display: block; height: auto }
-  .find, .found { display: none }
+  .find, .found, .key .zoom, .tip { display: none }
   header { padding: 0 0 4px }
   .key { padding: 0 0 4px }
-  .plan { padding: 0; overflow: visible }
-  .plan svg { height: auto; min-width: 0 }
+  .plan { container-type: normal; padding: 0; overflow: visible }
+  .plan svg { width: 100% }
 }

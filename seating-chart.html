@@ -24,7 +24,11 @@
   <span><span class="dot"></span> Guest (seat number on the chair)</span>
   <span><span class="dot" style="background:var(--kid)"></span> Kid</span>
   <span><span class="dot" style="background:none;border:1.5px dashed var(--muted)"></span> Open seat</span>
-  <span>Every table: seats 6 and 12 are the heads. Hover a name for the full name; zoom in to read.</span>
+  <span>Every table: seats 6 and 12 are the heads. Hover or tap a name for the full name.</span>
+  <span class="zoom">
+    <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+    <button id="zoom-in" aria-label="Zoom in">+</button>
+  </span>
 </div>
 <div class="plan" id="plan"></div>
 <div class="tip" id="tip" hidden></div>
@@ -160,8 +164,9 @@ function sweetheartSvg() {
     text('rl center', sweetheart.x + 4, sweetheart.y + 46, 'Sweetheart table', ' style="font-size:18px;fill:var(--green)"');
 }
 
-document.getElementById('plan').innerHTML = [
-  `<svg viewBox="0 0 1600 1100" preserveAspectRatio="xMidYMin" role="img" aria-label="Floor plan with every guest's name at their seat">`,
+const plan = document.getElementById('plan');
+plan.innerHTML = [
+  `<svg viewBox="0 0 1600 1100" role="img" aria-label="Floor plan with every guest's name at their seat">`,
   `<defs><g id="tr"><circle r="28" fill="var(--tree)" opacity=".4"/><circle r="15" fill="var(--tree)" opacity=".6"/></g></defs>`,
   ...trees.map(([x, y]) => `<use href="#tr" x="${x}" y="${y}"/>`),
   ...rooms.map(([label, x, y, width, height]) =>
@@ -175,22 +180,49 @@ document.getElementById('plan').innerHTML = [
   `</svg>`,
 ].join('');
 
-// ---------- hover tip ----------
+// ---------- zoom ----------
 
-// The full name and seat, shown beside the pointer while it is over a chair or its name.
-const plan = document.getElementById('plan');
+// --zoom scales the chart up from 1, where the whole plan fits on screen (see .plan svg in styles.css).
+// The plan scrolls once the chart is bigger than it. Zooming keeps the middle of the view in place.
+const MAX_ZOOM = 6;
+let zoom = 1;
+function setZoom(next) {
+  next = Math.min(Math.max(next, 1), MAX_ZOOM);
+  const middleX = plan.scrollLeft + plan.clientWidth / 2;
+  const middleY = plan.scrollTop + plan.clientHeight / 2;
+  const change = next / zoom;
+  zoom = next;
+  plan.style.setProperty('--zoom', zoom);
+  plan.scrollLeft = middleX * change - plan.clientWidth / 2;
+  plan.scrollTop = middleY * change - plan.clientHeight / 2;
+}
+document.getElementById('zoom-in').addEventListener('click', () => setZoom(zoom * 1.5));
+document.getElementById('zoom-out').addEventListener('click', () => setZoom(zoom / 1.5));
+
+// On a phone the whole plan is too small to read, so start zoomed in to a readable width.
+const READABLE_WIDTH = 1200;
+const fittedWidth = plan.firstElementChild.clientWidth;
+if (fittedWidth < READABLE_WIDTH / 2) setZoom(READABLE_WIDTH / fittedWidth);
+
+// ---------- name tip ----------
+
+// The full name and seat, shown beside the pointer when it is over, or taps, a chair or its name.
 const tip = document.getElementById('tip');
-plan.addEventListener('pointermove', event => {
+function showTip(event) {
   const seatEl = event.target.closest('.seat');
   tip.hidden = !seatEl;
   if (!seatEl) return;
   tip.textContent = seatEl.dataset.tip;
   tip.style.left = `${Math.min(event.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
   tip.style.top = `${event.clientY + 16}px`;
-});
-plan.addEventListener('pointerleave', () => {
+}
+function hideTip() {
   tip.hidden = true;
-});
+}
+plan.addEventListener('pointermove', showTip);
+plan.addEventListener('click', showTip); // a tap: on a touch screen the finger lifts first, which hides the tip
+plan.addEventListener('pointerleave', hideTip);
+plan.addEventListener('scroll', hideTip);
 
 // ---------- guest search ----------
 
@@ -206,12 +238,13 @@ const query = document.getElementById('q');
 const results = document.getElementById('res');
 const found = document.getElementById('found');
 
-// Highlight one person's seat (the .seat.hit styles): green chair, pulsing ring, name on green.
+// Highlight one person's seat (the .seat.hit styles) and bring it into view: green chair, pulsing ring, name on green.
 function pick(entry) {
   document.querySelector('.seat.hit')?.classList.remove('hit');
   const seatEl = document.getElementById(entry.id);
   seatEl.classList.add('hit');
   seatEl.parentNode.appendChild(seatEl); // draw on top of its neighbours
+  seatEl.scrollIntoView({ block: 'center', inline: 'center' });
 
   found.innerHTML = `<b>${esc(entry.name)}</b> · ${esc(entry.where)}`;
   results.innerHTML = '';
