@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mary & David Seating Chart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Mary &amp; David's seating chart</h1>
+  <span class="stats" id="stats"></span>
+  <p class="found" id="found"></p>
+  <div class="find">
+    <label for="q">Find a guest</label>
+    <input id="q" type="search" placeholder="e.g. Rhine" autocomplete="off">
+    <ul class="res" id="res"></ul>
+  </div>
+</header>
+<div class="key">
+  <span><span class="dot"></span> Guest (seat number on the chair)</span>
+  <span><span class="dot" style="background:var(--kid)"></span> Kid</span>
+  <span><span class="dot" style="background:none;border:1.5px dashed var(--muted)"></span> Open seat</span>
+  <span>Every table: seats 6 and 12 are the heads. Hover a name for the full name; zoom in to read.</span>
+</div>
+<div class="plan" id="plan"></div>
+<script src="data.js"></script>
+<script src="people.js"></script><!-- guests' names; private, so absent from the public repo -->
+<script type="module">
+// ---------- seats ----------
+
+// Join the data: every chair at every table, with whoever sits there. An open seat has no person.
+// Without people.js only the couple are known; everyone else is drawn as an unnamed guest.
+const unnamed = { name: 'Guest' };
+const personById = new Map(people.map(person => [person.id, person]));
+const personAt = new Map(tableSeats.map(row => [`${row.table}-${row.seat}`, personById.get(row.person) ?? unnamed]));
+const seats = tables.flatMap(table => Array.from({ length: table.seats }, (_, i) => ({
+  id: `s-${table.id}-${i + 1}`,
+  table,
+  number: i + 1,
+  person: personAt.get(`${table.id}-${i + 1}`),
+})));
+
+const seated = seats.filter(seat => seat.person);
+if (seated.length !== tableSeats.length) {
+  throw new Error('data.js: a tableSeats row names a table or seat that does not exist, or two rows share a seat');
+}
+
+const sweetheart = tables.find(table => table.id === 'sweetheart');
+const guestTables = tables.filter(table => table !== sweetheart);
+
+const kidCount = seated.filter(seat => seat.person.kid).length;
+const openCount = seats.length - seated.length;
+document.getElementById('stats').textContent =
+  `${seated.length} guests · ${guestTables.length} tables + sweetheart · ${kidCount} kids · ${openCount} open seats`;
+
+// ---------- geometry ----------
+
+const SIDES = ['top', 'right', 'bot', 'left']; // clockwise, so a quarter turn is one step along
+
+// The point (dx, dy) from a table's centre, after the table's turn.
+function around(table, dx, dy) {
+  const angle = table.turn * Math.PI / 180;
+  const round = value => Math.round(value * 100) / 100;
+  return [
+    round(table.x + dx * Math.cos(angle) - dy * Math.sin(angle)),
+    round(table.y + dx * Math.sin(angle) + dy * Math.cos(angle)),
+  ];
+}
+
+// Where a seat's chair is, and which side of the chair its name goes.
+// Base layout: 1–5 along the top from right to left, 6 at the left head,
+// 7–11 along the bottom from left to right, 12 at the right head.
+function place({ table, number }) {
+  const [dx, dy, baseSide] =
+    number <= 5 ? [55 - (number - 1) * 27.5, -30, 'top'] :
+    number === 6 ? [-80, 0, 'left'] :
+    number <= 11 ? [-55 + (number - 7) * 27.5, 30, 'bot'] :
+    [80, 0, 'right'];
+  const [x, y] = around(table, dx, dy);
+  const side = SIDES[(SIDES.indexOf(baseSide) + table.turn / 90 + 4) % 4];
+  return { x, y, side };
+}
+
+// Name offset from the chair and its alignment classes, by side of the chair.
+const LABEL = {
+  top: [0, -15, 'center'],
+  bot: [0, 15, 'center hang'],
+  left: [-14, 0, 'end mid'],
+  right: [14, 0, 'mid'],
+};
+// Above and below a table's long edge the names run upwards, so neighbours don't collide.
+const LABEL_UPWARDS = {
+  top: [0, -14, 'mid'],
+  bot: [0, 14, 'end mid'],
+};
+
+// ---------- drawing ----------
+
+const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// "Mary Heck" -> "Mary H."
+function shortName(person) {
+  if (person.shortName) return person.shortName;
+  const words = person.name.split(' ');
+  if (words.length < 2) return person.name;
+  return `${words.slice(0, -1).join(' ')} ${words.at(-1)[0]}.`;
+}
+
+const text = (cls, x, y, content, attrs = '') =>
+  `<text class="${cls}" x="${x}" y="${y}"${attrs}>${content}</text>`;
+
+const tableSvg = (table, width, height) =>
+  `<rect class="table" x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" rx="4" transform="translate(${table.x} ${table.y}) rotate(${table.turn})"/>`;
+
+// A chair with its hover tip and search ring; `inner` is the seat number and name.
+const seatSvg = ({ id, tip, x, y, radius = 8.5, kind = '', inner }) =>
+  `<g class="seat" id="${id}"><title>${esc(tip)}</title>` +
+  `<circle class="ring" cx="${x}" cy="${y}" r="${radius + 1}"/>` +
+  `<circle class="ch ${kind}" cx="${x}" cy="${y}" r="${radius}"/>${inner}</g>`;
+
+function guestSeatSvg(seat) {
+  const { id, table, number, person } = seat;
+  const { x, y, side } = place(seat);
+  const isHead = number % 6 === 0;
+  const upwards = !isHead && (side === 'top' || side === 'bot');
+  const [dx, dy, align] = (upwards ? LABEL_UPWARDS : LABEL)[side];
+  const kind = !person ? 'open' : person.kid ? 'kid' : '';
+  const label = text(
+    `nm ${kind} ${align}`, x + dx, y + dy,
+    person ? esc(shortName(person)) : 'open',
+    upwards ? ` transform="rotate(-90 ${x + dx} ${y + dy})"` : '',
+  );
+  return seatSvg({
+    id, x, y, kind,
+    tip: `${person?.name ?? 'Open'}, table ${table.id}, seat ${number}`,
+    inner: text('sn center mid', x, y, number) + label,
+  });
+}
+
+function sweetheartSvg() {
+  const [left, right] = seats.filter(seat => seat.table === sweetheart);
+  const [leftX, leftY] = around(sweetheart, -18, -24);
+  const [rightX, rightY] = around(sweetheart, 18, -24);
+  return tableSvg(sweetheart, 90, 18) +
+    seatSvg({
+      id: left.id, x: leftX, y: leftY, radius: 8,
+      tip: `${left.person.name}, sweetheart table, left`,
+      inner: text('nm bold end mid', leftX - 13, leftY, esc(left.person.name)),
+    }) +
+    seatSvg({
+      id: right.id, x: rightX, y: rightY, radius: 8,
+      tip: `${right.person.name}, sweetheart table, right`,
+      inner: text('nm bold mid', rightX + 13, rightY - 9, esc(right.person.name)),
+    }) +
+    text('rl center', sweetheart.x + 4, sweetheart.y + 46, 'Sweetheart table', ' style="font-size:18px;fill:var(--green)"');
+}
+
+document.getElementById('plan').innerHTML = [
+  `<svg viewBox="0 0 1600 1100" preserveAspectRatio="xMidYMin" role="img" aria-label="Floor plan with every guest's name at their seat">`,
+  `<defs><g id="tr"><circle r="28" fill="var(--tree)" opacity=".4"/><circle r="15" fill="var(--tree)" opacity=".6"/></g></defs>`,
+  ...trees.map(([x, y]) => `<use href="#tr" x="${x}" y="${y}"/>`),
+  ...rooms.map(([label, x, y, width, height]) =>
+    `<rect class="room" x="${x}" y="${y}" width="${width}" height="${height}" rx="4"/>` +
+    text('rl center mid', x + width / 2, y + height / 2, label, height < 50 ? ' style="font-size:17px"' : '')),
+  ...guestTables.map(table =>
+    tableSvg(table, 124, 36) +
+    text('tn center mid', table.x, table.y, table.id) +
+    seats.filter(seat => seat.table === table).map(guestSeatSvg).join('')),
+  sweetheartSvg(),
+  `</svg>`,
+].join('');
+
+// ---------- guest search ----------
+
+// One entry per named person: their name, their seat's element id, and where that is in words.
+const entries = seated.filter(seat => seat.person !== unnamed).map(seat => ({
+  name: seat.person.name,
+  id: seat.id,
+  where: seat.table === sweetheart
+    ? `Sweetheart, ${seat.number === 1 ? 'left' : 'right'}`
+    : `Table ${seat.table.id} · seat ${seat.number}`,
+}));
+const query = document.getElementById('q');
+const results = document.getElementById('res');
+const found = document.getElementById('found');
+
+// Highlight one person's seat (the .seat.hit styles): green chair, pulsing ring, name on green.
+function pick(entry) {
+  document.querySelector('.seat.hit')?.classList.remove('hit');
+  const seatEl = document.getElementById(entry.id);
+  seatEl.classList.add('hit');
+  seatEl.parentNode.appendChild(seatEl); // draw on top of its neighbours
+
+  found.innerHTML = `<b>${esc(entry.name)}</b> · ${esc(entry.where)}`;
+  results.innerHTML = '';
+}
+
+query.addEventListener('input', () => {
+  const term = query.value.trim().toLowerCase();
+  if (!term) {
+    results.innerHTML = '';
+    return;
+  }
+  const matches = entries.filter(entry => entry.name.toLowerCase().includes(term)).slice(0, 8);
+  results.innerHTML = matches.length
+    ? matches.map(entry => `<li><button data-id="${entry.id}">${esc(entry.name)}<span class="w">${esc(entry.where)}</span></button></li>`).join('')
+    : `<li class="none">No guest matches that name.</li>`;
+  setActive(0);
+});
+
+// The result the arrow keys are on, which Enter picks. Wraps round at either end.
+let active = 0;
+function setActive(index) {
+  const buttons = results.querySelectorAll('button');
+  if (!buttons.length) return;
+  active = (index + buttons.length) % buttons.length;
+  buttons.forEach((button, i) => button.classList.toggle('active', i === active));
+}
+
+query.addEventListener('keydown', event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault(); // keep the text cursor where it is
+    setActive(active + (event.key === 'ArrowDown' ? 1 : -1));
+  }
+  if (event.key === 'Enter') results.querySelector('.active')?.click();
+  if (event.key === 'Escape') results.innerHTML = '';
+});
+results.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button) pick(entries.find(entry => entry.id === button.dataset.id));
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('.find')) results.innerHTML = '';
+});
+</script>
+</body>
+</html>

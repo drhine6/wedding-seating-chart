@@ -1,0 +1,97 @@
+/* VOICE occasion: a wedding, calm and elegant, but a working one-page chart for the coordinator
+   IDEA the stationer's reception floor plan, every place card written beside its chair
+   PICTURE the whole venue drawn from their sketch, every guest's name at their seat
+   COLOUR white ground, eucalyptus green leads, warm wood tables, blue for kids, bright green for a found guest; light mode only
+   TYPE Cormorant Garamond for the title and room names + Lato for guest names
+   LAYOUT one slim header row, then the plan fills the rest of the screen; prints on one landscape page */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --ink: #1d2b27;
+  --muted: #66766f;
+  --green: #2f5d50;
+  --line: #d5dfda;
+  --wood: #b8763f;
+  --seat: #3a2f2a;
+  --seatnum: #ffffff;
+  --kid: #5b9bd8;
+  --kidink: #1d5fa6;
+  --hit: #12a150;
+  --room: #dde4e8;
+  --tree: #9ccc7c;
+}
+* { box-sizing: border-box; min-width: 0 }
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.4 Lato, "Segoe UI", system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+/* header: title, stats, guest search */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 14px max(2vw, 16px) 8px }
+h1 { font: 700 clamp(26px, 3.2vw, 36px)/1.05 "Cormorant Garamond", Georgia, serif; color: var(--green); margin: 0; letter-spacing: -.01em }
+.stats { color: var(--muted); font-size: 14px }
+.found { font-size: 14px; color: var(--muted); margin: 0 }
+.found b { color: var(--hit) }
+.find { margin-left: auto; display: flex; align-items: center; gap: 10px; position: relative }
+.find label { font-weight: 700; font-size: 14px; white-space: nowrap }
+input { width: min(240px, 60vw); font: 16px Lato, system-ui, sans-serif; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink) }
+input:focus-visible, button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px }
+.res { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; min-width: 300px; box-shadow: 0 8px 24px rgb(0 0 0/.12) }
+.res:empty { display: none }
+.res button { all: unset; box-sizing: border-box; display: flex; gap: 12px; width: 100%; min-height: 40px; align-items: center; padding: 4px 10px; border-radius: 7px; cursor: pointer }
+.res button:hover, .res button:focus-visible, .res button.active { background: color-mix(in srgb, var(--green) 12%, transparent) }
+.res .w { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap }
+.res .none { padding: 8px 10px; font-size: 14px; color: var(--muted) }
+
+/* legend */
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); padding: 0 max(2vw, 16px) 6px }
+.key span { display: inline-flex; align-items: center; gap: 6px }
+.dot { width: 13px; height: 13px; border-radius: 50%; background: var(--seat); display: inline-block }
+
+/* floor plan: takes whatever height the header and legend leave */
+.plan { flex: 1; min-height: 0; padding: 0 max(1vw, 8px) 12px; overflow-x: auto }
+.plan svg { display: block; width: 100%; height: 100%; min-width: 640px }
+svg text { font-family: Lato, "Segoe UI", system-ui, sans-serif }
+.center { text-anchor: middle }
+.end { text-anchor: end }
+.mid { dominant-baseline: central }
+.hang { dominant-baseline: hanging }
+.bold { font-weight: 700 }
+.room { fill: var(--room) }
+.table { fill: var(--wood) }
+.rl { font: 700 22px "Cormorant Garamond", Georgia, serif; fill: var(--ink) }
+.tn { font: 700 23px "Cormorant Garamond", Georgia, serif; fill: #fff }
+
+/* seats: chair (.ch), seat number (.sn), guest name (.nm) */
+.ch { fill: var(--seat) }
+.ch.kid { fill: var(--kid) }
+.ch.open { fill: none; stroke: var(--muted); stroke-dasharray: 2.5 2 }
+.sn { font-size: 10px; font-weight: 700; fill: var(--seatnum); pointer-events: none }
+.ch.open + .sn { fill: var(--muted) }
+.nm { font-size: 15.5px; fill: var(--ink) }
+.nm.kid { fill: var(--kidink); font-weight: 700 }
+.nm.open { fill: var(--muted); font-style: italic; font-size: 13px }
+
+/* the guest picked in search */
+.seat.hit .ch { fill: var(--hit); stroke: none }
+.seat.hit .nm { fill: #fff; font-weight: 700; stroke: var(--hit); stroke-width: 7px; stroke-linejoin: round; paint-order: stroke }
+.ring { display: none; fill: none; stroke: var(--hit); stroke-width: 2.5 }
+.seat.hit .ring { display: block }
+@media (prefers-reduced-motion: no-preference) { .seat.hit .ring { animation: pulse 1.3s ease-out 3 } }
+@keyframes pulse { from { r: 8px; opacity: 1 } to { r: 22px; opacity: 0 } }
+
+@media print {
+  @page { size: landscape; margin: .35in }
+  body { display: block; height: auto }
+  .find, .found { display: none }
+  header { padding: 0 0 4px }
+  .key { padding: 0 0 4px }
+  .plan { padding: 0; overflow: visible }
+  .plan svg { height: auto; min-width: 0 }
+}
