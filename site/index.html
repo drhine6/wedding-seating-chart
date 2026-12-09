@@ -23,8 +23,8 @@
 <div class="key">
   <span><span class="dot"></span> Guest (seat number on the chair)</span>
   <span><span class="dot" style="background:var(--kid)"></span> Kid</span>
+  <span><span class="dot" style="background:var(--baby)"></span> Baby (no seat)</span>
   <span><span class="dot" style="background:none;border:1.5px dashed var(--muted)"></span> Open seat</span>
-  <span>Every table: seats 6 and 12 are the heads. Hover or tap a name for the full name.</span>
   <span class="zoom">
     <button id="zoom-out" aria-label="Zoom out">&minus;</button>
     <button id="zoom-in" aria-label="Zoom in">+</button>
@@ -57,9 +57,13 @@ if (seated.length !== tableSeats.length) {
 const sweetheart = tables.find(table => table.id === 'sweetheart');
 const guestTables = tables.filter(table => table !== sweetheart);
 
-const kidCount = seated.filter(seat => seat.person.kid).length;
+// Babies take no seat: each is with a parent, at the parent's seat.
+const babies = people.filter(person => person.type === 'baby');
+const babiesWith = person => babies.filter(baby => baby.parent === person.id);
+
+const kidCount = seated.filter(seat => seat.person.type === 'kid').length;
 document.getElementById('stats').textContent =
-  `${seated.length} guests: ${seated.length - kidCount} adults, ${kidCount} kids`;
+  `${seated.length + babies.length} guests: ${seated.length - kidCount} adults, ${kidCount} kids, ${babies.length} babies`;
 
 // ---------- geometry ----------
 
@@ -132,7 +136,8 @@ function guestSeatSvg(seat) {
   const isHead = number % 6 === 0;
   const upwards = !isHead && (side === 'top' || side === 'bot');
   const [dx, dy, align] = (upwards ? LABEL_UPWARDS : LABEL)[side];
-  const kind = !person ? 'open' : person.kid ? 'kid' : '';
+  const kind = !person ? 'open' : person.type === 'kid' ? 'kid' : '';
+  const lapBabies = person ? babiesWith(person) : [];
   const label = text(
     `nm ${kind} ${align}`, x + dx, y + dy,
     person ? esc(shortName(person)) : 'open',
@@ -140,8 +145,9 @@ function guestSeatSvg(seat) {
   );
   return seatSvg({
     id, x, y, kind,
-    tip: `${person?.name ?? 'Open'}, table ${table.id}, seat ${number}`,
-    inner: text('sn center mid', x, y, number) + label,
+    tip: `${person?.name ?? 'Open'}, table ${table.id}, seat ${number}` + lapBabies.map(baby => ` · with baby ${baby.name}`).join(''),
+    inner: text('sn center mid', x, y, number) + label +
+      (lapBabies.length ? `<circle class="baby" cx="${x + 7}" cy="${y - 7}" r="4.5"/>` : ''), // a badge on the chair
   });
 }
 
@@ -226,13 +232,14 @@ plan.addEventListener('scroll', hideTip);
 // ---------- guest search ----------
 
 // One entry per named person: their name, their seat's element id, and where that is in words.
-const entries = seated.filter(seat => seat.person !== unnamed).map(seat => ({
-  name: seat.person.name,
-  id: seat.id,
-  where: seat.table === sweetheart
-    ? `Sweetheart, ${seat.number === 1 ? 'left' : 'right'}`
-    : `Table ${seat.table.id} · seat ${seat.number}`,
-}));
+// A baby's entry points at the parent's seat.
+const whereIs = seat => seat.table === sweetheart
+  ? `Sweetheart, ${seat.number === 1 ? 'left' : 'right'}`
+  : `Table ${seat.table.id} · seat ${seat.number}`;
+const entries = seated.filter(seat => seat.person !== unnamed).flatMap(seat => [
+  { name: seat.person.name, id: seat.id, where: whereIs(seat) },
+  ...babiesWith(seat.person).map(baby => ({ name: baby.name, id: seat.id, where: `With ${seat.person.name} · ${whereIs(seat)}` })),
+]);
 const query = document.getElementById('q');
 const results = document.getElementById('res');
 const found = document.getElementById('found');
@@ -257,7 +264,7 @@ query.addEventListener('input', () => {
   }
   const matches = entries.filter(entry => entry.name.toLowerCase().includes(term)).slice(0, 8);
   results.innerHTML = matches.length
-    ? matches.map(entry => `<li><button data-id="${entry.id}">${esc(entry.name)}<span class="w">${esc(entry.where)}</span></button></li>`).join('')
+    ? matches.map(entry => `<li><button data-i="${entries.indexOf(entry)}">${esc(entry.name)}<span class="w">${esc(entry.where)}</span></button></li>`).join('')
     : `<li class="none">No guest matches that name.</li>`;
   setActive(0);
 });
@@ -281,7 +288,7 @@ query.addEventListener('keydown', event => {
 });
 results.addEventListener('click', event => {
   const button = event.target.closest('button');
-  if (button) pick(entries.find(entry => entry.id === button.dataset.id));
+  if (button) pick(entries[button.dataset.i]);
 });
 document.addEventListener('click', event => {
   if (!event.target.closest('.find')) results.innerHTML = '';

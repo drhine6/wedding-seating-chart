@@ -16,6 +16,7 @@
   --seatnum: #ffffff;
   --kid: #5b9bd8;
   --kidink: #1d5fa6;
+  --baby: #e07a9b;
   --hit: #12a150;
   --room: #dde4e8;
   --tree: #9ccc7c;
@@ -81,6 +82,7 @@ svg text { font-family: Lato, "Segoe UI", system-ui, sans-serif }
 .ch.kid { fill: var(--kid) }
 .ch.open { fill: none; stroke: var(--muted); stroke-dasharray: 2.5 2; pointer-events: all /* hoverable though unfilled */ }
 .sn { font-size: 10px; font-weight: 700; fill: var(--seatnum); pointer-events: none }
+.baby { fill: var(--baby); stroke: var(--bg); stroke-width: 1.5; pointer-events: none }
 .ch.open + .sn { fill: var(--muted) }
 .nm { font-size: 15.5px; fill: var(--ink) }
 .nm.kid { fill: var(--kidink); font-weight: 700 }
